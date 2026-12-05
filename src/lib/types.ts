@@ -34,6 +34,6 @@ export type CodeSample = {
 	slug: string;
   samples: {
     title: string;
-    code: string;
+    code: Record<string, string> | string;
   }[]
 };

@@ -2,14 +2,27 @@
 	import { sendAlert } from '#lib/alert.ts';
 	import { t } from '#lib/i18n/i18n.ts';
 
+  type CodeSnippet = {
+    data: {
+      title: string;
+      code: Record<string, string> | string;
+    },
+    key?: string;
+  };
+
 	let { data } = $props();
 
 	const title = $derived($t[`samples.${data.sample.slug}`] as string);
   let codeSampleRefs = $state<(HTMLElement | null)[]>([]);
+  let subCodeSampleRefs = $state<Record<string, HTMLElement>>({});
 
-	const copyCode = async (idx: number) => {
+  const isObject = (value: unknown): value is Record<string, string> => typeof value === "object" && value !== null && !Array.isArray(value);
+  const code = (sample: CodeSnippet) => isObject(sample.data.code) && sample.key ? sample.data.code[sample.key] : sample.data.code;
+
+	const copyCode = async (idx: number, key?: string) => {
 		try {
-			await navigator.clipboard.writeText(data.sample.samples[idx].code);
+      const code = data.sample.samples[idx].code;
+			await navigator.clipboard.writeText(isObject(code) && key ? code[key] : code as string);
 			sendAlert({
 				message: 'alert.code-sample.success',
 				isTimer: true,
@@ -24,8 +37,8 @@
 		}
 	};
 
-  const moveTo = (idx: number) => {
-    codeSampleRefs[idx]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const moveTo = (key: number | string) => {
+    (typeof key === "number" ? codeSampleRefs[key] : subCodeSampleRefs[key])?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 </script>
 
@@ -37,19 +50,48 @@
         <button class="button-primary text-only" onclick={() => moveTo(i)}>
           {$t[sample.title] as string}
         </button>
+        {#if isObject(sample.code)}
+          {@const keys = Object.keys(sample.code)}
+
+          {#each keys as key (key)}
+            <div class="flex sub-button">
+              <span class="span-icon img-extra-small" style="mask-image: url('/assets/arrow.svg'); transform: rotate(-90deg);"></span>
+              <button class="button-primary text-only" onclick={() => moveTo(key)}>
+                {$t[`samples.${data.sample.slug}.${key}`]}
+              </button>
+            </div>
+          {/each}
+        {/if}
       {/each}
     </div>
+
     <div id="code-samples" class="flex vertical">
       {#each data.sample.samples as sample, i (sample.title)}
         <div bind:this={codeSampleRefs[i]}>
-          <div class="flex horizontal" style="gap: 2rem;">
-            <button aria-label="Copy code" class="button-primary notched lighter" onclick={() => copyCode(i)}>
-              <span class="span-icon img-medium" style="mask-image: url('/assets/copy.svg');"></span>
-            </button>
-            <h2>{$t[sample.title] as string}</h2>
-          </div>
-          <pre><code>{sample.code}</code></pre>
+          {#if isObject(sample.code)}
+            {@const keys = Object.keys(sample.code)}
+
+            <h2 style="margin-bottom: 4rem;">{$t[sample.title] as string}</h2>
+            {#each keys as key (key)}
+              <div bind:this={subCodeSampleRefs[key]} class="flex horizontal" style="gap: 2rem;">
+                <button aria-label="Copy code" class="button-primary notched lighter" onclick={() => copyCode(i, key)}>
+                  <span class="span-icon img-medium" style="mask-image: url('/assets/copy.svg');"></span>
+                </button>
+                <h2>{$t[`samples.${data.sample.slug}.${key}`]}</h2>
+              </div>
+              <pre><code>{code({ data: sample, key })}</code></pre>
+            {/each}
+          {:else}
+            <div class="flex horizontal" style="gap: 2rem;">
+              <button aria-label="Copy code" class="button-primary notched lighter" onclick={() => copyCode(i)}>
+                <span class="span-icon img-medium" style="mask-image: url('/assets/copy.svg');"></span>
+              </button>
+              <h2>{$t[sample.title]}</h2>
+            </div>
+            <pre><code>{code({ data: sample })}</code></pre>
+          {/if}
         </div>
+
         {#if i !== data.sample.samples.length - 1}
           <div class="divider"></div>
         {/if}
@@ -75,12 +117,21 @@
       align-self: flex-start;
       top: calc(var(--nav-height) + 4rem);
       justify-content: flex-start;
-      width: 200px;
+      min-width: 200px;
       padding: 1rem;
       background-color: var(--bg-color-primary1);
 
       button {
         justify-content: flex-start;
+        text-align: left;
+      }
+
+      .sub-button {
+        margin-left: 1rem;
+
+        .span-icon {
+          align-self: center;
+        }
       }
     }
 
@@ -159,6 +210,13 @@
         #code-samples {
           width: 100%;
           padding: 0;
+        }
+
+        #code-samples-sidebar {
+          position: static;
+          z-index: 0;
+          width: 100%;
+          margin-bottom: 3rem;
         }
       }
     }

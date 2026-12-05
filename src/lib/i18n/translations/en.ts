@@ -173,4 +173,13 @@ export const en: Translation = {
 	'samples.c_sharp': 'C# code samples',
 	'samples.c_sharp.ex1.title': 'Payroll processing',
   'samples.c_sharp.ex2.title': 'Movie library',
+
+  'samples.nodejs': 'Node.js code samples',
+  'samples.nodejs.ex1.title': 'Customer API',
+  'samples.nodejs.dbconfig': 'Database configuration',
+  'samples.nodejs.db-customer': 'Customer data access layer',
+  'samples.nodejs.db-user': 'User data access layer',
+  'samples.nodejs.services.authenticate': 'Authentication service',
+  'samples.nodejs.tests': 'Customer tests',
+  'samples.nodejs.index': 'Entry point',
 };

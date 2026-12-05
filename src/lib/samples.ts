@@ -581,4 +581,241 @@ export const samples: CodeSample[] = [
       }
     ]
 	},
+  {
+    slug: 'nodejs',
+    samples: [
+      {
+        title: 'samples.nodejs.ex1.title',
+        code: {
+          'dbconfig': dedent`
+            const { Pool } = require('pg');
+
+            const pool = new Pool({
+              user: "postgres",
+              host: "localhost",
+              port: 5432,
+              database: "customer",
+              password: "password"
+            })
+
+            module.exports = { query: (text, params) => pool.query(text, params) };
+          `,
+          'index': dedent`
+            const express = require('express');
+            const query = require('./db/customers');
+            const auth = require('./services/authenticate');
+            
+            const app = express();
+            const port = 3000;
+            
+            // Hardcoded for demo/sample convenience
+            process.env.SECRET_KEY = "5b1a3923cc1e1e19523fd5c3f20b409509d3ff9d42710a4da095a2ce285b009f0c3730cd9b8e1af3eb84d";
+            app.use(express.json());
+            
+            app.get("/api/customers", auth.authenticate, query.getCustomers);
+            app.get("/api/customers/:id", auth.authenticate, query.getCustomerById);
+            app.post("/api/customers", auth.authenticate, query.addCustomer);
+            app.put("/api/customers/:id", auth.authenticate, query.updateCustomer);
+            app.delete("/api/customers/:id", auth.authenticate, query.deleteCustomer);
+            app.post("/login", auth.login);
+            
+            app.listen(port, () => {
+              console.log(\`Server is running on port \${port}\`);
+            });
+            
+            module.exports = app;
+          `,
+          'db-customer': dedent`
+            const db = require('./dbconfig');
+
+            const getCustomers = (req, res) => {
+              db.query('SELECT * FROM customers', (error, result) => {
+                if (error) return console.log('Error executing query: ', error.stack);
+                else res.status(200).json(result.rows);
+              })
+            }
+
+            const getCustomerById = (req, res) => {
+              const query = { text: 'SELECT * FROM customers WHERE id=$1', values: [req.params.id] };
+
+              db.query(query, (error, result) => {
+                if (error) return console.log('Error executing query: ', error.stack);
+                else {
+                  if (result.rows.length > 0) res.status(200).json(result.rows);
+                  else res.sendStatus(404);
+                }
+              })
+            }
+
+            const addCustomer = (req, res) => {
+              const newCustomer = req.body;
+              const query = {
+                text: 'INSERT INTO customers (firstname, lastname, email, phone) VALUES ($1, $2, $3, $4)',
+                values: [newCustomer.firstname, newCustomer.lastname, newCustomer.email, newCustomer.phone]
+              };
+
+              db.query(query, (error, result) => {
+                if (error) return console.log('Error executing query: ', error.stack);
+              })
+
+              res.status(200).json(newCustomer);
+            }
+
+            const updateCustomer = (req, res) => {
+              const customer = req.body;
+              const query = {
+                text: 'UPDATE customers SET firstname=$1, lastname=$2, email=$3, phone=$4 WHERE id=$5',
+                values: [customer.firstname, customer.lastname, customer.email, customer.phone, req.params.id]
+              };
+
+              db.query(query, (error, result) => {
+                if (error) return console.log('Error executing query: ', error.stack);
+              })
+
+              res.status(200).json(customer);
+            }
+
+            const deleteCustomer = (req, res) => {
+              const query = { text: 'DELETE FROM customers WHERE id=$1', values: [req.params.id] };
+
+              db.query(query, (error, result) => {
+                if (error) return console.log('Error executing query: ', error.stack);
+              })
+
+              res.sendStatus(204);
+            }
+
+            const deleteAllCustomers = () => {
+              db.query('DELETE FROM customers', (error, result) => {
+                if (error) return console.error('Error executing query', error.stack);
+              })
+            }
+
+            module.exports = {
+              getCustomers: getCustomers,
+              getCustomerById: getCustomerById,
+              addCustomer: addCustomer,
+              updateCustomer: updateCustomer,
+              deleteCustomer: deleteCustomer,
+              deleteAllCustomers: deleteAllCustomers
+            }
+          `,
+          'db-user': dedent`
+            const db = require("./dbconfig");
+
+            const getUserByEmail = (email, next) => {
+              const query = { text: 'SELECT * FROM users WHERE email = $1', values: [email] };
+
+              db.query(query, (err, res) => {
+                if (err) return console.error('Error executing query', err.stack);
+                else return next(res.rows);
+              });
+            };
+
+            module.exports = {
+              getUserByEmail: getUserByEmail
+            }
+          `,
+          'services.authenticate': dedent`
+            const jwt = require('jsonwebtoken');
+            const user = require('../db/users');
+            const bcrypt = require('bcrypt');
+
+            const login = (req, res) => {
+              const email = req.body.email;
+              const password = req.body.password;
+
+              const loginUser = user.getUserByEmail(email, (user) => {
+                if (user.length > 0) {
+                  const hashpwd = user[0].password;
+                  const token = jwt.sign({ userId: email }, process.env.SECRET_KEY);
+
+                  if (bcrypt.compareSync(password, hashpwd)) res.send({ token });
+                  else res.sendStatus(400);
+                } else res.sendStatus(400);
+              });
+            }
+
+            const authenticate = (req, res, next) => {
+              const token = req.header('Authorization');
+              if (!token) res.sendStatus(400);
+
+              jwt.verify(token, process.env.SECRET_KEY, (err, decoded) => {
+                if (err) res.sendStatus(400);
+                else next();
+              });
+            }
+
+            module.exports = {
+              authenticate: authenticate,
+              login: login
+            }
+          `,
+          'tests': dedent`
+            const chai = require('chai');
+            const chaihttp = require('chai-http');
+            const app = require('../index');
+            const query = require('../db/customers');
+            const assert = chai.assert;
+
+            chai.use(chaihttp);
+
+            const testCustomer = {
+              firstname: "Julia",
+              lastname: "Erikson",
+              email: "julia@erikson.com",
+              phone: 9283857
+            }
+
+            suite("Functional tests", () => {
+              setup((done) => {
+                query.deleteAllCustomers();
+                done();
+              });
+
+              test("POST /api/customers with testCustomer", (done) => {
+                chai
+                  .request(app)
+                  .post('/api/customers')
+                  .send(testCustomer)
+                  .end((err, res) => {
+                    if (err) return done(err);
+
+                    assert.equal(res.status, 200);
+                    assert.isObject(res.body, "Response should be an object");
+                    assert.property(res.body, "firstname");
+                    assert.property(res.body, "lastname");
+                    assert.property(res.body, "email");
+                    assert.property(res.body, "phone");
+
+                    assert.deepEqual(res.body.firstname, "Julia");
+                    assert.deepEqual(res.body.lastname, "Erikson");
+                    assert.deepEqual(res.body.email, "julia@erikson.com");
+                    assert.deepEqual(res.body.phone, 9283857);
+
+                    done();
+                  });
+              });
+
+              test("GET /api/customers to fetch all customers", (done) => {
+                chai
+                  .request(app)
+                  .get('/api/customers')
+                  .end((err, res) => {
+                    if (err) return done(err);
+
+                    assert.equal(res.status, 200);
+                    assert.isArray(res.body, "Response should be an array");
+                    assert.isAbove(res.body.length, 0);
+
+                    done();
+                  });
+              });
+
+            });
+          `,
+        }
+      }
+    ]
+  },
 ];

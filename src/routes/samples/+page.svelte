@@ -3,18 +3,17 @@
 
 	import { samples } from '#lib/samples.ts';
 	import { t } from '#lib/i18n/i18n.ts';
-
-	type SampleRoute = 'c_sharp';
 </script>
 
 <div class="flex vertical">
-	<div id="code-samples-list" class="marginalized">
+	<div id="code-samples-list" class="flex vertical marginalized">
 		{#each samples as sample, i (i)}
 			<button
 				class="code-sample-row button-primary notched lighter"
-				onclick={() => goto(`samples/${sample.slug as SampleRoute}`)}
-				>{$t[`samples.${sample.slug}`]}</button
+				onclick={() => goto(`samples/${sample.slug}`)}
 			>
+        {$t[`samples.${sample.slug}`]}
+      </button>
 		{/each}
 	</div>
 </div>

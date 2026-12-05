@@ -180,4 +180,13 @@ export const fi: Translation = {
 	'samples.c_sharp': 'C# koodinäytteet',
 	'samples.c_sharp.ex1.title': 'Palkanlaskenta',
   'samples.c_sharp.ex2.title': 'Leffakirjasto',
+
+  'samples.nodejs': 'Node.js koodinäytteet',
+  'samples.nodejs.ex1.title': 'Asiakas API',
+  'samples.nodejs.dbconfig': 'Tietokannan konfiguraatio',
+  'samples.nodejs.db-customer': 'Asiakasdatan käyttökerros',
+  'samples.nodejs.db-user': 'Käyttäjä käyttökerros',
+  'samples.nodejs.services.authenticate': 'Autentikaatio palvelu',
+  'samples.nodejs.tests': 'Asiakas testit',
+  'samples.nodejs.index': 'Sisäänkäyntipiste',
 };
